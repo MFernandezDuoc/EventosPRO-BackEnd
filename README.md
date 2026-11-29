@@ -16,3 +16,18 @@ Backend de **EventosPRO**, sistema de gestion de eventos construido con arquitec
 | eventos-service | 8081 | Eventos, salones, servicios, proveedores y reportes |
 | usuarios-service | 8082 | Autenticacion JWT, usuarios y roles |
 | catalogo-service | 8083 | Productos, categorias, ordenes y reportes de tienda |
+
+## Ejecucion local
+
+```powershell
+cd api-gateway; ./mvnw.cmd spring-boot:run
+cd ../eventos-service/backend; ./mvnw.cmd spring-boot:run
+cd ../../usuarios-service; ./mvnw.cmd spring-boot:run
+cd ../catalogo-service; ./mvnw.cmd spring-boot:run
+```
+
+## Documentacion
+
+- Swagger UI: http://localhost:8080/swagger-ui.html
+- OpenAPI por servicio: /v3/api-docs/eventos, /v3/api-docs/usuarios, /v3/api-docs/catalogo
+- Contrato completo: DOCUMENTACION_INTEGRACION.md
