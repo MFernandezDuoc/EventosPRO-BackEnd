@@ -57,6 +57,13 @@ public class OrdenController {
         return catalogoService.actualizarOrden(id, request);
     }
 
+    @PutMapping("/{id}/devolucion")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Registrar la devolución de una orden (ADMIN; repone el stock)")
+    public Orden devolver(@PathVariable String id) {
+        return catalogoService.devolverOrden(id);
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Eliminar una orden (ADMIN)")

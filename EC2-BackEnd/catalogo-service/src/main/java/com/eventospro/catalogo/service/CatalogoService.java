@@ -18,7 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 
 @Service
@@ -176,10 +178,23 @@ public class CatalogoService {
                 .orElseThrow(() -> ApiException.notFound("Orden no encontrada"));
     }
 
+    public static final String ESTADO_DEVUELTA = "Devuelta";
+
     public Orden crearOrden(OrdenRequest request) {
         Orden orden = new Orden();
         orden.setId(nextId("BO-", 1001, ordenRepository::existsById));
         aplicarOrden(orden, request);
+        descontarStock(orden.getItems());
+        return ordenRepository.save(orden);
+    }
+
+    public Orden devolverOrden(String id) {
+        Orden orden = obtenerOrden(id);
+        if (ESTADO_DEVUELTA.equalsIgnoreCase(orden.getEstado())) {
+            throw ApiException.conflict("La orden ya fue devuelta");
+        }
+        reponerStock(orden.getItems());
+        orden.setEstado(ESTADO_DEVUELTA);
         return ordenRepository.save(orden);
     }
 
@@ -251,6 +266,64 @@ public class CatalogoService {
 
         return new ReporteTienda(totalVentas, valorInventario, criticos, destacados,
                 ordenes.size(), productos.size());
+    }
+
+    // ---------------- Stock ----------------
+
+    private void descontarStock(List<OrdenItem> items) {
+        Map<String, Integer> cantidades = cantidadesPorCodigo(items);
+
+        // Primero se valida todo el pedido para no dejar stock descontado a medias.
+        for (Map.Entry<String, Integer> entrada : cantidades.entrySet()) {
+            Producto producto = buscarProducto(entrada.getKey());
+            if (producto == null) {
+                continue;
+            }
+            if (producto.getStock() < entrada.getValue()) {
+                throw ApiException.conflict("Stock insuficiente para " + producto.getNombre()
+                        + " (disponible: " + producto.getStock() + ", solicitado: " + entrada.getValue() + ")");
+            }
+        }
+
+        for (Map.Entry<String, Integer> entrada : cantidades.entrySet()) {
+            Producto producto = buscarProducto(entrada.getKey());
+            if (producto == null) {
+                continue;
+            }
+            producto.setStock(producto.getStock() - entrada.getValue());
+            productoRepository.save(producto);
+        }
+    }
+
+    private void reponerStock(List<OrdenItem> items) {
+        for (Map.Entry<String, Integer> entrada : cantidadesPorCodigo(items).entrySet()) {
+            Producto producto = buscarProducto(entrada.getKey());
+            if (producto == null) {
+                continue;
+            }
+            producto.setStock(producto.getStock() + entrada.getValue());
+            productoRepository.save(producto);
+        }
+    }
+
+    private Map<String, Integer> cantidadesPorCodigo(List<OrdenItem> items) {
+        Map<String, Integer> cantidades = new LinkedHashMap<>();
+        if (items == null) {
+            return cantidades;
+        }
+        for (OrdenItem item : items) {
+            if (item == null || esBlanco(item.getCodigo())) {
+                continue;
+            }
+            cantidades.merge(item.getCodigo(), item.getCantidad(), Integer::sum);
+        }
+        return cantidades;
+    }
+
+    private Producto buscarProducto(String codigo) {
+        return productoRepository.findByCodigo(codigo)
+                .or(() -> productoRepository.findById(codigo))
+                .orElse(null);
     }
 
     // ---------------- Utilidades ----------------
