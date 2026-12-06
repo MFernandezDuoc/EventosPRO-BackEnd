@@ -1,170 +1,221 @@
-# EventosPro — Documento de integración (Parcial 3)
+# EventosPRO - Documentacion de integracion
 
 ## 1. Arquitectura
 
+El sistema queda compuesto por **15 microservicios**: 1 API Gateway y 14 servicios de
+negocio. El frontend **solo conoce el API Gateway** (`http://localhost:8080`) y consume
+prefijos de negocio enmascarados; nunca usa los nombres ni las rutas internas de los
+microservicios.
+
+```text
+Frontend React (Vite)
+        |
+        v
+API Gateway :8080   <-- unico punto de entrada
+        |
+        +--> /api/tienda/**               -> catalogo-service :8083
+        +--> /api/gestion/**              -> eventos-service :8081
+        +--> /api/seguridad/**            -> usuarios-service :8082
+        +--> /api/cobros/**               -> pagos :8084
+        +--> /api/avisos/**               -> notificaciones :8085
+        +--> /api/aliados/**              -> proveedores :8086
+        +--> /api/indicadores/**          -> reportes :8087
+        +--> /api/publicaciones/**        -> contenido :8088
+        +--> /api/trazabilidad/**         -> auditoria :8089
+        +--> /api/salas/**                -> reservas :8090
+        +--> /api/logistica/inventario/** -> inventario :8091
+        +--> /api/logistica/envios/**     -> envios :8092
+        +--> /api/promociones/cupones/**  -> cupones :8093
+        +--> /api/opiniones/**            -> resenas :8094
 ```
-React (Vite)  --HTTP/JSON-->  API Gateway :8080  --rutas-->  eventos-service :8081
-                                            |-->  usuarios-service :8082
-                                            |-->  catalogo-service :8083
-```
 
-Cada microservicio es una aplicación Spring Boot independiente y posee su propio archivo H2:
-`./data/eventos_db`, `./data/usuarios_db` y `./data/catalogo_db`. El backend nunca comparte
-entidades entre servicios: la comunicación se hace únicamente mediante API REST a través del gateway.
+## 2. Mascaras del Gateway (`RewritePath`)
 
-El frontend **no persiste datos de negocio**: productos, categorías, órdenes, eventos, salones,
-servicios y estados de proveedores se obtienen siempre del backend. La única información que se
-conserva en el navegador es la sesión JWT (access token, refresh token y datos del usuario), para
-cumplir con el requisito de persistencia de sesión al recargar la página.
+Las rutas publicas se declaran en
+`EC2-BackEnd/api-gateway/src/main/resources/application.properties` con `RewritePath`.
+El prefijo de negocio se traduce a la ruta interna real:
 
-## 2. Servicios y puertos
-
-| Servicio | Puerto | Responsabilidad |
-|---|---:|---|
-| `api-gateway` | 8080 | Punto de entrada único, CORS y Swagger UI agregado |
-| `eventos-service` | 8081 | Eventos, salones, servicios, proveedores y reportes de eventos |
-| `usuarios-service` | 8082 | Usuarios, registro, login JWT, refresh y roles |
-| `catalogo-service` | 8083 | Productos, categorías, órdenes y reportes de tienda |
-
-## 3. API REST
-
-Todas las rutas se consumen con el prefijo del gateway (`http://localhost:8080`).
-
-### Autenticación y usuarios (`usuarios-service`)
-
-| Método | Ruta | Acceso | Descripción |
+| Prefijo publico (frontend) | Ruta interna | Microservicio | Puerto |
 |---|---|---|---|
-| POST | `/api/auth/login` | Público | Devuelve access token, refresh token y usuario |
-| POST | `/api/auth/register` | Público | Registra un CLIENTE y devuelve sesión |
-| POST | `/api/auth/refresh` | Público | Rota el refresh token y emite un nuevo access token |
-| GET | `/api/auth/me` | Autenticado | Devuelve el usuario del token |
-| GET/POST | `/api/usuarios` | ADMIN | Listar / crear usuarios |
-| GET/PUT/DELETE | `/api/usuarios/{id}` | ADMIN | Detalle / editar / eliminar |
+| `/api/tienda/**` | `/api/**` | catalogo-service | 8083 |
+| `/api/gestion/**` | `/api/**` | eventos-service | 8081 |
+| `/api/seguridad/**` | `/api/**` | usuarios-service | 8082 |
+| `/api/cobros/**` | `/api/pagos/**` | pagos | 8084 |
+| `/api/avisos/**` | `/api/notificaciones/**` | notificaciones | 8085 |
+| `/api/aliados/**` | `/api/proveedores-maestro/**` | proveedores | 8086 |
+| `/api/indicadores/**` | `/api/reportes/**` | reportes | 8087 |
+| `/api/publicaciones/**` | `/api/contenido/**` | contenido | 8088 |
+| `/api/trazabilidad/**` | `/api/auditoria/**` | auditoria | 8089 |
+| `/api/salas/**` | `/api/reservas/**` | reservas | 8090 |
+| `/api/logistica/inventario/**` | `/api/inventario/**` | inventario | 8091 |
+| `/api/logistica/envios/**` | `/api/envios/**` | envios | 8092 |
+| `/api/promociones/cupones/**` | `/api/cupones/**` | cupones | 8093 |
+| `/api/opiniones/**` | `/api/resenas/**` | resenas | 8094 |
 
-Credenciales de demostración:
+Ejemplos:
 
-| Email | Password | Rol |
+```text
+GET    /api/tienda/productos              -> GET    /api/productos
+POST   /api/tienda/ordenes                -> POST   /api/ordenes
+PUT    /api/gestion/eventos/EV-1          -> PUT    /api/eventos/EV-1
+DELETE /api/seguridad/usuarios/USR-1      -> DELETE /api/usuarios/USR-1
+GET    /api/logistica/inventario          -> GET    /api/inventario
+PUT    /api/promociones/cupones/CUP-1     -> PUT    /api/cupones/CUP-1
+```
+
+Los `id` de las rutas del Gateway ya no usan nombres de microservicio:
+`tienda`, `gestion`, `seguridad`, `cobros`, `avisos`, `aliados`, `indicadores`,
+`publicaciones`, `trazabilidad`, `salas`, `inventario`, `envios`, `cupones`, `resenas`.
+
+## 3. CRUD expuesto
+
+Todos los dominios implementan `GET`, `POST`, `PUT` y `DELETE`. En el frontend se usan
+efectivamente las cuatro operaciones en los contextos y en las pantallas de administracion.
+
+| Dominio | Recurso publico | Operaciones |
 |---|---|---|
-| `admin@eventospro.cl` | `Admin123!` | ADMIN |
-| `cliente@demo.cl` | `Cliente123!` | CLIENTE |
-| `proveedor@eventospro.cl` | `Proveedor123!` | PROVEEDOR |
+| Productos | `/api/tienda/productos` | GET, POST, PUT, DELETE |
+| Categorias | `/api/tienda/categorias` | GET, POST, PUT, DELETE |
+| Ordenes / ventas | `/api/tienda/ordenes` | GET, POST, PUT, DELETE + devolucion |
+| Reporte de tienda | `/api/tienda/reportes/tienda` | GET |
+| Eventos | `/api/gestion/eventos` | GET, POST, PUT, DELETE |
+| Proveedores de evento | `/api/gestion/proveedores` | GET, PUT estado |
+| Reporte de eventos | `/api/gestion/reportes/eventos` | GET |
+| Usuarios del sistema | `/api/seguridad/usuarios` | GET, POST, PUT, DELETE |
+| Sesion | `/api/seguridad/auth` | POST login/register/refresh, GET me |
+| Pagos / cobros | `/api/cobros` | GET, POST, PUT, DELETE + reembolso |
+| Notificaciones | `/api/avisos` | GET, POST, PUT, DELETE + leida |
+| Proveedores maestro | `/api/aliados` | GET, POST, PUT, DELETE + estado |
+| Reporte consolidado | `/api/indicadores/consolidado` | GET |
+| Contenido / blog | `/api/publicaciones` | GET, POST, PUT, DELETE |
+| Auditoria | `/api/trazabilidad` | GET, POST, PUT, DELETE |
+| Reservas | `/api/salas` | GET, POST, PUT, DELETE + disponibilidad |
+| Inventario | `/api/logistica/inventario` | GET, POST, PUT, DELETE |
+| Envios | `/api/logistica/envios` | GET, POST, PUT, DELETE |
+| Cupones | `/api/promociones/cupones` | GET, POST, PUT, DELETE |
+| Resenas | `/api/opiniones` | GET, POST, PUT, DELETE |
 
-### Eventos (`eventos-service`)
+La pantalla **Admin > Operaciones** (`/admin/operaciones`) permite crear, listar, editar y
+eliminar registros de inventario, envios, cupones y resenas usando exclusivamente esos
+alias.
 
-| Método | Ruta | Acceso | Descripción |
-|---|---|---|---|
-| GET/POST | `/api/eventos` | Público (POST también público) | Listar / crear reserva |
-| GET/PUT/DELETE | `/api/eventos/{id}` | GET público, resto ADMIN | Detalle / editar / anular |
-| POST | `/api/eventos/{id}/siguiente-estado` | ADMIN | Avanza en el ciclo de estados |
-| POST | `/api/eventos/disponibilidad` | Público | Consulta doble reserva |
-| GET | `/api/eventos/salones` | Público | Catálogo de salones |
-| GET | `/api/eventos/servicios` | Público | Catálogo de servicios adicionales |
-| GET | `/api/proveedores` | ADMIN / PROVEEDOR | Asignaciones derivadas de los servicios |
-| PUT | `/api/proveedores/{idAsignacion}/estado` | ADMIN / PROVEEDOR | Confirmar o rechazar |
-| GET | `/api/reportes/eventos` | ADMIN | Ingresos, ocupación, conflictos y rendimiento |
-| POST | `/api/reportes/eventos/reiniciar` | ADMIN | Restaura los datos de demostración |
+## 4. Frontend
 
-### Tienda (`catalogo-service`)
+Los contextos consumen los alias directamente:
 
-| Método | Ruta | Acceso | Descripción |
-|---|---|---|---|
-| GET/POST | `/api/productos` | GET público, POST ADMIN | Listar / crear producto |
-| GET/PUT/DELETE | `/api/productos/{id}` | GET público, resto ADMIN | Detalle / editar / eliminar |
-| GET | `/api/productos/oferta` | Público | Productos en oferta |
-| GET | `/api/productos/categoria/{categoria}` | Público | Filtrar por categoría |
-| GET/POST | `/api/categorias` | GET público, POST ADMIN | Listar / crear categoría |
-| GET/PUT/DELETE | `/api/categorias/{id}` | GET público, resto ADMIN | Detalle / editar / eliminar |
-| GET/POST | `/api/ordenes` | GET ADMIN, POST público | Listar / crear orden |
-| GET/PUT/DELETE | `/api/ordenes/{id}` | ADMIN | Detalle / editar / eliminar |
-| GET | `/api/reportes/tienda` | ADMIN | Ventas e inventario |
+- `src/context/TiendaContext.jsx` -> `/api/tienda/...` y `/api/seguridad/usuarios`
+- `src/context/EventosContext.jsx` -> `/api/gestion/...` y `/api/seguridad/usuarios`
+- `src/context/SesionContext.jsx` -> `/api/seguridad/auth/...`
+- `src/context/PlataformaContext.jsx` -> `/api/cobros`, `/api/avisos`, `/api/aliados`,
+  `/api/publicaciones`, `/api/trazabilidad`, `/api/salas`, `/api/indicadores/consolidado`
+- `src/pages/AdminOperaciones.jsx` -> `/api/logistica/inventario`,
+  `/api/logistica/envios`, `/api/promociones/cupones`, `/api/opiniones`
 
-## 4. Autenticación JWT y roles
+`src/services/api.js` conserva una tabla de traduccion para rutas internas heredadas y
+una sonda que detecta si el Gateway tiene las mascaras activas. Nunca expone al usuario
+los nombres de los microservicios.
 
-1. El usuario envía `email` y `password` a `/api/auth/login`.
-2. `usuarios-service` verifica la contraseña con BCrypt y emite:
-   - **access token** HS256 con `sub=email`, `userId`, `roles` y expiración de 15 minutos;
-   - **refresh token** aleatorio almacenado en H2 con expiración de 7 días.
-3. El frontend guarda ambos tokens en `localStorage` y envía `Authorization: Bearer <access>` en
-   cada petición protegida.
-4. Cada microservicio valida el token de forma stateless, extrae los roles y aplica
-   `@PreAuthorize` en los controladores.
-5. Cuando el access token expira, `src/services/api.js` detecta el `401`, llama a
-   `/api/auth/refresh`, guarda los nuevos tokens y reintenta la petición original una sola vez.
-6. El refresh token se rota: el anterior queda revocado. Si es inválido, se cierra la sesión.
+## 5. Swagger / OpenAPI
 
-Roles: `ADMIN`, `CLIENTE`, `PROVEEDOR`. El panel `/admin/*` exige `ADMIN`; `/proveedores`
-acepta `ADMIN` o `PROVEEDOR`. Las restricciones se aplican tanto en el backend como en
-`RutaProtegida` (`src/App.jsx`).
+El Gateway publica los documentos con nombres de negocio:
 
-## 5. Flujo de datos frontend → backend
+| Nombre en Swagger UI | URL |
+|---|---|
+| Tienda | `/v3/api-docs/tienda` |
+| Gestion | `/v3/api-docs/gestion` |
+| Seguridad | `/v3/api-docs/seguridad` |
+| Cobros | `/v3/api-docs/cobros` |
+| Avisos | `/v3/api-docs/avisos` |
+| Aliados | `/v3/api-docs/aliados` |
+| Indicadores | `/v3/api-docs/indicadores` |
+| Publicaciones | `/v3/api-docs/publicaciones` |
+| Trazabilidad | `/v3/api-docs/trazabilidad` |
+| Salas | `/v3/api-docs/salas` |
+| Inventario | `/v3/api-docs/inventario` |
+| Envios | `/v3/api-docs/envios` |
+| Cupones | `/v3/api-docs/cupones` |
+| Resenas | `/v3/api-docs/resenas` |
 
-- `src/services/api.js`: wrapper de `fetch` con `VITE_API_URL`, cabecera Bearer, refresh automático
-  y errores uniformes (`ApiError`).
-- `src/context/SesionContext.jsx`: login, registro, logout, refresco y estado del usuario.
-- `src/context/EventosContext.jsx`: carga eventos/salones/servicios desde la API; todas las
-  acciones (crear, avanzar estado, eliminar, cambiar estado de proveedor, reiniciar demo) son
-  llamadas REST y actualizan el estado local con la respuesta del servidor.
-- `src/context/TiendaContext.jsx`: carga productos/categorías de forma pública y órdenes/usuarios
-  cuando hay sesión ADMIN; expone el CRUD de la tienda.
-- Las páginas ya no importan `data/db.js` ni `services/storage.js`; esos archivos se eliminaron.
+Swagger UI: `http://localhost:8080/swagger-ui.html`
 
-Ejemplo: al crear una reserva, `SolicitudReserva` valida en cliente, envía
-`POST /api/eventos`, y el backend **recalcula el total**, valida capacidad y detecta doble
-reserva (mismo salón + fecha, ignorando eventos Finalizado). El ID devuelto por el backend se
-muestra al usuario.
+## 6. Ejecucion local
 
-## 6. Swagger
+### Backend
 
-Cada servicio expone `/swagger-ui.html` y `/v3/api-docs` con el esquema `bearerAuth`.
-El gateway muestra los tres documentos en un único selector:
+Requisitos: JDK 21 (o 17+) y Maven. Cada servicio es un proyecto Spring Boot independiente.
 
-- `http://localhost:8080/swagger-ui.html`
-- Documentos: `http://localhost:8081/v3/api-docs`, `8082/v3/api-docs`, `8083/v3/api-docs`
+```powershell
+# Opcion 1: Maven Wrapper incluido en cada servicio
+cd backend\usuarios-service
+.\mvnw.cmd spring-boot:run
 
-## 7. Ejecución local
-
-```bash
-# Backend (4 terminales, desde EC2-BackEnd)
-cd api-gateway && ./mvnw spring-boot:run
-cd eventos-service/backend && ./mvnw spring-boot:run
-cd usuarios-service && ./mvnw spring-boot:run
-cd catalogo-service && ./mvnw spring-boot:run
-
-# Frontend (desde EC2-FrontEnd/Fullstack-2-main)
-cp .env.example .env   # Windows: copiar y editar VITE_API_URL
-npm install
-npm run dev
+# Opcion 2: Maven instalado
+mvn spring-boot:run
 ```
 
-En Windows usa `mvnw.cmd` en lugar de `./mvnw`. Variable de entorno:
-`VITE_API_URL=http://localhost:8080` (en EC2, la IP pública de la instancia backend).
+Servicios y puertos:
 
-## 8. Verificación
+| Microservicio | Carpeta | Puerto |
+|---|---|---|
+| api-gateway | `EC2-BackEnd/api-gateway` | 8080 |
+| eventos-service | `EC2-BackEnd/eventos-service/backend` | 8081 |
+| usuarios-service | `EC2-BackEnd/usuarios-service` | 8082 |
+| catalogo-service | `EC2-BackEnd/catalogo-service` | 8083 |
+| pagos | `EC2-BackEnd/pagos` | 8084 |
+| notificaciones | `EC2-BackEnd/notificaciones` | 8085 |
+| proveedores | `EC2-BackEnd/proveedores` | 8086 |
+| reportes | `EC2-BackEnd/reportes` | 8087 |
+| contenido | `EC2-BackEnd/contenido` | 8088 |
+| auditoria | `EC2-BackEnd/auditoria` | 8089 |
+| reservas | `EC2-BackEnd/reservas` | 8090 |
+| inventario | `EC2-BackEnd/inventario` | 8091 |
+| envios | `EC2-BackEnd/envios` | 8092 |
+| cupones | `EC2-BackEnd/cupones` | 8093 |
+| resenas | `EC2-BackEnd/resenas` | 8094 |
 
-- `./mvnw.cmd -DskipTests package` en los cuatro proyectos Java.
-- `npm run build`, `npm run lint` y `npm test` en el frontend.
-- Flujo manual: login ADMIN → crear reserva → avanzar estado → ver reportes → confirmar
-  proveedor → crear producto/categoría/orden → refrescar la página y comprobar que la sesión
-  sigue activa.
+### Frontend
 
-## 9. Verificación realizada
+```powershell
+npm install
+copy .env.example .env
+npm run dev      # http://localhost:5173
+npm run build
+npm run lint
+npm test -- --run
+```
 
-Prueba de extremo a extremo con los cuatro procesos Java levantados y todas las peticiones
-dirigidas al gateway (`http://localhost:8080`):
+`.env`:
 
-- Login ADMIN, `/auth/me` y `/api/usuarios` con Bearer token: OK.
-- Refresh con rotación; reutilizar el refresh anterior devuelve 401: OK.
-- Seeds: 4 eventos (EV-101 total 4.950.000), 5 salones, 4 servicios, 5 productos,
-  4 categorías, 2 órdenes: OK.
-- Crear evento recalcula el total y fuerza estado `Consultado`; doble reserva devuelve 400;
-  avance de estado y confirmación de proveedor: OK.
-- Reportes de eventos y tienda, reinicio de la demo (204): OK.
-- Crear orden con total recalculado desde ítems: OK.
-- Sin token → 401; CLIENTE en ruta ADMIN → 403: OK.
-- Swagger UI del gateway con los tres documentos servidos por el propio gateway
-  (`/v3/api-docs/eventos`, `/v3/api-docs/usuarios`, `/v3/api-docs/catalogo`): OK.
-- Frontend: `npm run lint`, `npm run build` y `npm test -- --run` (11 tests): OK.
+```env
+VITE_API_URL=http://localhost:8080
+```
 
-> **Nota H2:** con H2 2.5.252 no se puede combinar `AUTO_SERVER=TRUE` con
-> `DB_CLOSE_ON_EXIT=FALSE`. Las URLs de los tres servicios usan solo
-> `jdbc:h2:file:./data/<servicio>_db`; la carpeta `data` se crea automáticamente al arrancar.
+## 7. Credenciales de prueba
+
+| Rol | Email | Password |
+|---|---|---|
+| Administrador | `admin@eventospro.cl` | `Admin123!` |
+| Cliente | `cliente@demo.cl` | `Cliente123!` |
+| Proveedor | `proveedor@eventospro.cl` | `Proveedor123!` |
+
+## 8. Verificacion
+
+```powershell
+# Backend: compilar los 15 proyectos
+cd backend\api-gateway ; mvn -DskipTests package
+cd backend\pagos ; mvn -DskipTests package
+# ... repetir en cada servicio
+
+# Frontend
+npm run build
+npm run lint
+npm test -- --run
+```
+
+Prueba rapida del enmascaramiento (con el Gateway y los servicios levantados):
+
+```powershell
+Invoke-RestMethod http://localhost:8080/api/tienda/productos
+Invoke-RestMethod http://localhost:8080/api/gestion/eventos
+Invoke-RestMethod http://localhost:8080/api/logistica/inventario -Headers @{ Authorization = "Bearer <token>" }
+```
