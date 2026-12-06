@@ -17,7 +17,7 @@ public class OpenApiConfig {
 		String schemeName = "bearerAuth";
 		return new OpenAPI()
 			.info(new Info()
-					.title("EventosPro - Eventos Service")
+					.title("Gestion API")
 					.description("API de eventos, salones, servicios, proveedores y reportes")
 					.version("1.0"))
 			.components(new Components().addSecuritySchemes(schemeName,

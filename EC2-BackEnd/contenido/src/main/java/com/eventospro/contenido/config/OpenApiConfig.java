@@ -21,7 +21,7 @@ public class OpenApiConfig {
                 .name("Authorization");
 
         return new OpenAPI()
-                .info(new Info().title("contenido-service API").version("1.0.0")
+                .info(new Info().title("Publicaciones API").version("1.0.0")
                         .description("Blog, noticias y contenido editorial del portal"))
                 .components(new Components().addSecuritySchemes("bearerAuth", bearerAuth))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));

@@ -26,7 +26,7 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(registry -> registry
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**",
-                                "/v3/api-docs", "/swagger-resources/**", "/webjars/**").permitAll()
+                                "/v3/api-docs", "/swagger-resources/**", "/webjars/**", "/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/reservas/disponibilidad").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions

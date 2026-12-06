@@ -16,7 +16,7 @@ public class OpenApiConfig {
         String esquema = "bearerAuth";
         return new OpenAPI()
                 .info(new Info()
-                        .title("Usuarios Service API")
+                        .title("Seguridad API")
                         .version("1.0")
                         .description("Autenticación JWT y administración de usuarios de EventosPro"))
                 .addSecurityItem(new SecurityRequirement().addList(esquema))

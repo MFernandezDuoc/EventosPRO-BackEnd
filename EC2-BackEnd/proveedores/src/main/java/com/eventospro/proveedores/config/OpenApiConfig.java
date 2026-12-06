@@ -21,7 +21,7 @@ public class OpenApiConfig {
                 .name("Authorization");
 
         return new OpenAPI()
-                .info(new Info().title("proveedores-service API").version("1.0.0")
+                .info(new Info().title("Aliados API").version("1.0.0")
                         .description("Maestro de proveedores, contactos y tarifas"))
                 .components(new Components().addSecuritySchemes("bearerAuth", bearerAuth))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));

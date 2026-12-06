@@ -21,7 +21,7 @@ public class OpenApiConfig {
                 .name("Authorization");
 
         return new OpenAPI()
-                .info(new Info().title("notificaciones-service API").version("1.0.0")
+                .info(new Info().title("Avisos API").version("1.0.0")
                         .description("Avisos por correo y SMS para clientes y administradores"))
                 .components(new Components().addSecuritySchemes("bearerAuth", bearerAuth))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));

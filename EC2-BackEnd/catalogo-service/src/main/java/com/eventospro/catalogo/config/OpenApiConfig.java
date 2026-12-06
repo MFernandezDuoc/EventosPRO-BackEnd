@@ -21,7 +21,7 @@ public class OpenApiConfig {
                 .name("Authorization");
 
         return new OpenAPI()
-                .info(new Info().title("catalogo-service API").version("1.0.0")
+                .info(new Info().title("Tienda API").version("1.0.0")
                         .description("Catálogo de productos, categorías, órdenes y reportes de tienda"))
                 .components(new Components().addSecuritySchemes("bearerAuth", bearerAuth))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));

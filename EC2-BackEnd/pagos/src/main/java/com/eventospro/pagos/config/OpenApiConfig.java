@@ -21,7 +21,7 @@ public class OpenApiConfig {
                 .name("Authorization");
 
         return new OpenAPI()
-                .info(new Info().title("pagos-service API").version("1.0.0")
+                .info(new Info().title("Cobros API").version("1.0.0")
                         .description("Pagos, estados y reembolsos de la tienda"))
                 .components(new Components().addSecuritySchemes("bearerAuth", bearerAuth))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));

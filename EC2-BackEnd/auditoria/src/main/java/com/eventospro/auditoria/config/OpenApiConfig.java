@@ -21,7 +21,7 @@ public class OpenApiConfig {
                 .name("Authorization");
 
         return new OpenAPI()
-                .info(new Info().title("auditoria-service API").version("1.0.0")
+                .info(new Info().title("Trazabilidad API").version("1.0.0")
                         .description("Trazabilidad de acciones administrativas y de negocio"))
                 .components(new Components().addSecuritySchemes("bearerAuth", bearerAuth))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));

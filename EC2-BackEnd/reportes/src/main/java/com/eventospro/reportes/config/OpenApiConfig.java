@@ -21,7 +21,7 @@ public class OpenApiConfig {
                 .name("Authorization");
 
         return new OpenAPI()
-                .info(new Info().title("reportes-service API").version("1.0.0")
+                .info(new Info().title("Indicadores API").version("1.0.0")
                         .description("Agrega indicadores de tienda y eventos en un solo endpoint"))
                 .components(new Components().addSecuritySchemes("bearerAuth", bearerAuth))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));

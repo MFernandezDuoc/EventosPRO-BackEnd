@@ -21,7 +21,7 @@ public class OpenApiConfig {
                 .name("Authorization");
 
         return new OpenAPI()
-                .info(new Info().title("reservas-service API").version("1.0.0")
+                .info(new Info().title("Salas API").version("1.0.0")
                         .description("Reservas de salones y control de disponibilidad"))
                 .components(new Components().addSecuritySchemes("bearerAuth", bearerAuth))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));
